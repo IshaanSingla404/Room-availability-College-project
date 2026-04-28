@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VIPS-TC Room Finder</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --green: #00e5a0;
+    --yellow: #ffd166;
+    --red: #ff6b6b;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(108,99,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,99,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 3rem 0 2rem;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .logo-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 2px;
+    letter-spacing: 0.15em;
+    margin-bottom: 1rem;
+  }
+
+  .header h1 {
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.5rem;
+  }
+
+  .header p {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* Step system */
+  .step {
+    display: none;
+    animation: fadeUp 0.4s ease both;
+  }
+  .step.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .step-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .step-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .step-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+  }
+
+  .step-sub {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    margin-bottom: 2rem;
+  }
+
+  /* Building/Semester Cards */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .choice-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.8rem 1.5rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .choice-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .choice-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .choice-card:hover::before { opacity: 0.05; }
+  .choice-card.selected { border-color: var(--accent); }
+  .choice-card.selected::before { opacity: 0.1; }
+
+  .card-icon {
+    font-size: 2rem;
+    margin-bottom: 0.75rem;
+    position: relative;
+  }
+  .card-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    position: relative;
+  }
+  .card-sub {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 0.3rem;
+    position: relative;
+  }
+
+  /* Floor grid */
+  .floor-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .floor-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 0.5rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 600;
+  }
+  .floor-btn:hover { border-color: var(--accent); background: var(--surface2); }
+  .floor-btn.selected { border-color: var(--accent); background: rgba(108,99,255,0.15); color: #fff; }
+  .floor-num { font-size: 1.4rem; font-weight: 800; }
+  .floor-label { font-size: 0.65rem; color: var(--muted); font-family: var(--mono); margin-top: 0.2rem; }
+
+  /* Time Picker */
+  .time-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .time-toggle {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .toggle-btn {
+    flex: 1;
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+  .toggle-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .custom-time { display: none; }
+  .custom-time.visible { display: block; }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .form-group label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 0.4rem;
+  }
+
+  .form-group select,
+  .form-group input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 0.8rem;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group select:focus,
+  .form-group input:focus { border-color: var(--accent); }
+
+  /* CTA Button */
+  .btn-primary {
+    display: block;
+    width: 100%;
+    padding: 1rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-family: var(--sans);
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+  }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-back {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    margin-bottom: 1.5rem;
+    transition: all 0.2s;
+  }
+  .btn-back:hover { border-color: var(--accent); color: var(--text); }
+
+  /* Results */
+  .results-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .results-meta {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .results-meta span {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .summary-bar {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 0.4rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .stat-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+  .dot-green { background: var(--green); }
+  .dot-yellow { background: var(--yellow); }
+  .dot-red { background: var(--red); }
+
+  .room-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+
+  .room-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .room-card:hover { transform: translateY(-2px); border-color: var(--border); }
+
+  .room-card.free { border-left: 3px solid var(--green); }
+  .room-card.soon { border-left: 3px solid var(--yellow); }
+  .room-card.occupied { border-left: 3px solid var(--red); opacity: 0.6; }
+
+  .room-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .room-number {
+    font-size: 1.3rem;
+    font-weight: 800;
+    font-family: var(--mono);
+  }
+
+  .status-badge {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.6rem;
+    border-radius: 100px;
+    font-weight: 700;
+  }
+  .badge-free { background: rgba(0,229,160,0.15); color: var(--green); }
+  .badge-soon { background: rgba(255,209,102,0.15); color: var(--yellow); }
+  .badge-occupied { background: rgba(255,107,107,0.15); color: var(--red); }
+
+  .room-info {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+  .room-info strong { color: var(--text); }
+
+  .no-results {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+  }
+  .no-results .big { font-size: 3rem; margin-bottom: 0.5rem; }
+
+  /* Progress dots */
+  .progress {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 2.5rem;
+  }
+  .progress-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: all 0.3s;
+  }
+  .progress-dot.active { background: var(--accent); width: 20px; border-radius: 3px; }
+  .progress-dot.done { background: var(--green); }
+
+  .section-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .filter-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.35rem 0.75rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .filter-btn:hover, .filter-btn.active {
+    border-color: var(--accent);
+    color: var(--text);
+    background: rgba(108,99,255,0.1);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="logo-badge">VIPS-TC // SCHOOL OF ENGINEERING</div>
+    <h1>Room Finder</h1>
+    <p>// real-time classroom availability checker</p>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress">
+    <div class="progress-dot active" id="dot1"></div>
+    <div class="progress-dot" id="dot2"></div>
+    <div class="progress-dot" id="dot3"></div>
+    <div class="progress-dot" id="dot4"></div>
+  </div>
+
+  <!-- STEP 1: Semester -->
+  <div class="step active" id="step1">
+    <div class="step-label">Step 01</div>
+    <div class="step-title">Which semester?</div>
+    <div class="step-sub">// select your current academic semester</div>
+    <div class="card-grid">
+      <div class="choice-card" onclick="selectSemester('2nd')">
+        <div class="card-icon">📗</div>
+        <div class="card-title">2nd Semester</div>
+        <div class="card-sub">Even 2026</div>
+      </div>
+      <div class="choice-card" onclick="selectSemester('4th')">
+        <div class="card-icon">📘</div>
+        <div class="card-title">4th Semester</div>
+        <div class="card-sub">AIML Jan 2026</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Section -->
+  <div class="step" id="step2">
+    <button class="btn-back" onclick="goBack(1)">← back</button>
+    <div class="step-label">Step 02</div>
+    <div class="step-title">Which section?</div>
+    <div class="step-sub">// select your class section</div>
+    <div class="card-grid" id="sectionGrid"></div>
+  </div>
+
+  <!-- STEP 3: Time -->
+  <div class="step" id="step3">
+    <button class="btn-back" onclick="goBack(2)">← back</button>
+    <div class="step-label">Step 03</div>
+    <div class="step-title">When to check?</div>
+    <div class="step-sub">// check rooms right now or pick a custom time</div>
+
+    <div class="time-section">
+      <div class="time-toggle">
+        <button class="toggle-btn active" id="nowBtn" onclick="setTimeMode('now')">⚡ Right Now</button>
+        <button class="toggle-btn" id="customBtn" onclick="setTimeMode('custom')">🗓 Pick Time</button>
+      </div>
+
+      <div class="custom-time" id="customTime">
+        <div class="form-row">
+          <div class="form-group">
+            <label>DAY</label>
+            <select id="daySelect">
+              <option value="Monday">Monday</option>
+              <option value="Tuesday">Tuesday</option>
+              <option value="Wednesday">Wednesday</option>
+              <option value="Thursday">Thursday</option>
+              <option value="Friday">Friday</option>
+              <option value="Saturday">Saturday</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>TIME</label>
+            <input type="time" id="timeInput" value="09:00" min="09:00" max="17:20">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="findRooms()">Find Free Rooms →</button>
+  </div>
+
+  <!-- STEP 4: Results -->
+  <div class="step" id="step4">
+    <button class="btn-back" onclick="goBack(3)">← back</button>
+    <div class="step-label">Step 04</div>
+    <div class="results-header">
+      <div>
+        <div class="step-title">Available Rooms</div>
+        <div class="results-meta" id="resultsMeta"></div>
+      </div>
+    </div>
+
+    <div class="summary-bar" id="summaryBar"></div>
+
+    <div class="section-filter" id="sectionFilter"></div>
+
+    <div class="room-grid" id="roomGrid"></div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// TIMETABLE DATA
+// ============================================================
+// Time slots
+const SLOTS = [
+  { num: 1, start: '09:00', end: '09:50', label: '9:00–9:50' },
+  { num: 2, start: '09:50', end: '10:40', label: '9:50–10:40' },
+  { num: 3, start: '10:40', end: '11:30', label: '10:40–11:30' },
+  { num: 4, start: '11:30', end: '12:20', label: '11:30–12:20' },
+  { num: 5, start: '12:20', end: '13:10', label: '12:20–1:10 (LUNCH)' },
+  { num: 6, start: '13:10', end: '14:00', label: '1:10–2:00' },
+  { num: 7, start: '14:00', end: '14:50', label: '2:00–2:50' },
+  { num: 8, start: '14:50', end: '15:40', label: '2:50–3:40' },
+  { num: 9, start: '15:40', end: '16:30', label: '3:40–4:30' },
+  { num: 10, start: '16:30', end: '17:20', label: '4:30–5:20' },
+];
+
+// Each entry: { day, slots: [slot numbers], room, subject, section }
+const timetable = [
+  // =========== 4TH SEM AIML-A (Room 210) ===========
+  { section:'AIML-A 4th', day:'Tuesday',   slots:[1,2],   room:'210', subject:'DBMS' },
+  { section:'AIML-A 4th', day:'Tuesday',   slots:[3,4],   room:'210', subject:'CNIP' },
+  { section:'AIML-A 4th', day:'Tuesday',   slots:[7,8],   room:'210', subject:'OOPS' },
+  { section:'AIML-A 4th', day:'Tuesday',   slots:[9,10],  room:'210', subject:'FML' },
+  { section:'AIML-A 4th', day:'Wednesday', slots:[1,2],   room:'210', subject:'OOPS' },
+  { section:'AIML-A 4th', day:'Wednesday', slots:[3,4],   room:'210', subject:'ETW' },
+  { section:'AIML-A 4th', day:'Wednesday', slots:[6,7],   room:'210', subject:'CNIP' },
+  { section:'AIML-A 4th', day:'Wednesday', slots:[8,9],   room:'210', subject:'SE' },
+  { section:'AIML-A 4th', day:'Wednesday', slots:[10],    room:'210', subject:'CM' },
+  { section:'AIML-A 4th', day:'Thursday',  slots:[1,2],   room:'210', subject:'SE' },
+  { section:'AIML-A 4th', day:'Thursday',  slots:[3,4],   room:'210', subject:'FML' },
+  { section:'AIML-A 4th', day:'Thursday',  slots:[7,8],   room:'210', subject:'DBMS' },
+  { section:'AIML-A 4th', day:'Thursday',  slots:[9,10],  room:'210', subject:'CM' },
+  { section:'AIML-A 4th', day:'Friday',    slots:[1,2],   room:'210', subject:'CNIP' },
+  { section:'AIML-A 4th', day:'Friday',    slots:[3,4],   room:'210', subject:'FML' },
+  { section:'AIML-A 4th', day:'Friday',    slots:[7,8],   room:'210', subject:'DBMS' },
+  { section:'AIML-A 4th', day:'Friday',    slots:[9,10],  room:'210', subject:'ETTI' },
+  { section:'AIML-A 4th', day:'Saturday',  slots:[1,2],   room:'210', subject:'OOPS' },
+  { section:'AIML-A 4th', day:'Saturday',  slots:[3,4],   room:'210', subject:'SE' },
+  { section:'AIML-A 4th', day:'Saturday',  slots:[6,7],   room:'210', subject:'CM' },
+  // Lab rooms for AIML-A 4th
+  { section:'AIML-A 4th', day:'Monday', slots:[6,7,8], room:'408', subject:'OOPS LAB / CNIP LAB' },
+  { section:'AIML-A 4th', day:'Monday', slots:[6,7,8], room:'510', subject:'CNIP LAB / OOPS LAB' },
+  { section:'AIML-A 4th', day:'Wednesday', slots:[8,9,10], room:'408', subject:'DBMS LAB / FML LAB' },
+  { section:'AIML-A 4th', day:'Wednesday', slots:[8,9,10], room:'510', subject:'FML LAB / DBMS LAB' },
+
+  // =========== 4TH SEM AIML-B (Room 211) ===========
+  { section:'AIML-B 4th', day:'Tuesday',   slots:[1,2],   room:'211', subject:'DBMS' },
+  { section:'AIML-B 4th', day:'Tuesday',   slots:[3,4],   room:'211', subject:'CM' },
+  { section:'AIML-B 4th', day:'Tuesday',   slots:[7,8],   room:'211', subject:'FML' },
+  { section:'AIML-B 4th', day:'Tuesday',   slots:[9,10],  room:'211', subject:'OOPS' },
+  { section:'AIML-B 4th', day:'Wednesday', slots:[1,2],   room:'211', subject:'FML' },
+  { section:'AIML-B 4th', day:'Wednesday', slots:[3,4],   room:'211', subject:'CNIP' },
+  { section:'AIML-B 4th', day:'Wednesday', slots:[6,7],   room:'211', subject:'SE' },
+  { section:'AIML-B 4th', day:'Wednesday', slots:[8,9],   room:'211', subject:'DBMS' },
+  { section:'AIML-B 4th', day:'Thursday',  slots:[1,2],   room:'211', subject:'CM' },
+  { section:'AIML-B 4th', day:'Thursday',  slots:[3,4],   room:'211', subject:'SE' },
+  { section:'AIML-B 4th', day:'Thursday',  slots:[7,8],   room:'211', subject:'OOPS' },
+  { section:'AIML-B 4th', day:'Thursday',  slots:[9,10],  room:'211', subject:'CNIP' },
+  { section:'AIML-B 4th', day:'Friday',    slots:[1,2],   room:'211', subject:'OOPS' },
+  { section:'AIML-B 4th', day:'Friday',    slots:[3,4],   room:'211', subject:'ETTI' },
+  { section:'AIML-B 4th', day:'Friday',    slots:[7,8],   room:'211', subject:'CNIP' },
+  { section:'AIML-B 4th', day:'Saturday',  slots:[1,2],   room:'211', subject:'SE' },
+  { section:'AIML-B 4th', day:'Saturday',  slots:[3,4],   room:'211', subject:'CM' },
+  { section:'AIML-B 4th', day:'Saturday',  slots:[6,7],   room:'211', subject:'ETW' },
+  { section:'AIML-B 4th', day:'Saturday',  slots:[8,9],   room:'211', subject:'FML' },
+  { section:'AIML-B 4th', day:'Saturday',  slots:[10],    room:'211', subject:'DBMS' },
+
+  // =========== 4TH SEM AIML-C (Room 212) ===========
+  { section:'AIML-C 4th', day:'Tuesday',   slots:[1,2],   room:'212', subject:'OOPS' },
+  { section:'AIML-C 4th', day:'Tuesday',   slots:[3,4],   room:'212', subject:'CM' },
+  { section:'AIML-C 4th', day:'Tuesday',   slots:[7,8],   room:'212', subject:'FML' },
+  { section:'AIML-C 4th', day:'Tuesday',   slots:[8,9],   room:'212', subject:'SE' },
+  { section:'AIML-C 4th', day:'Tuesday',   slots:[10],    room:'212', subject:'ETTI' },
+  { section:'AIML-C 4th', day:'Wednesday', slots:[1,2],   room:'212', subject:'OOPS' },
+  { section:'AIML-C 4th', day:'Wednesday', slots:[3,4],   room:'212', subject:'SE' },
+  { section:'AIML-C 4th', day:'Wednesday', slots:[6,7],   room:'212', subject:'CM' },
+  { section:'AIML-C 4th', day:'Wednesday', slots:[8,9],   room:'212', subject:'DBMS' },
+  { section:'AIML-C 4th', day:'Thursday',  slots:[1,2],   room:'212', subject:'CNIP' },
+  { section:'AIML-C 4th', day:'Thursday',  slots:[3,4],   room:'212', subject:'DBMS' },
+  { section:'AIML-C 4th', day:'Thursday',  slots:[7,8],   room:'212', subject:'FML' },
+  { section:'AIML-C 4th', day:'Thursday',  slots:[9,10],  room:'212', subject:'OOPS' },
+  { section:'AIML-C 4th', day:'Friday',    slots:[1,2],   room:'212', subject:'SE' },
+  { section:'AIML-C 4th', day:'Friday',    slots:[3,4],   room:'212', subject:'CNIP' },
+  { section:'AIML-C 4th', day:'Friday',    slots:[7,8],   room:'212', subject:'ETW' },
+  { section:'AIML-C 4th', day:'Saturday',  slots:[1,2],   room:'212', subject:'FML' },
+  { section:'AIML-C 4th', day:'Saturday',  slots:[3,4],   room:'212', subject:'CM' },
+  { section:'AIML-C 4th', day:'Saturday',  slots:[6,7],   room:'212', subject:'DBMS' },
+  { section:'AIML-C 4th', day:'Saturday',  slots:[8,9],   room:'212', subject:'CNIP' },
+
+  // =========== 2ND SEM AIDS-A ===========
+  { section:'AIDS-A 2nd', day:'Tuesday',   slots:[1,2],   room:'307', subject:'EM' },
+  { section:'AIDS-A 2nd', day:'Tuesday',   slots:[3,4],   room:'307', subject:'AM II' },
+  { section:'AIDS-A 2nd', day:'Tuesday',   slots:[6,7],   room:'315', subject:'AC' },
+  { section:'AIDS-A 2nd', day:'Tuesday',   slots:[7,8],   room:'315', subject:'AP II' },
+  { section:'AIDS-A 2nd', day:'Tuesday',   slots:[9,10],  room:'315', subject:'ES' },
+  { section:'AIDS-A 2nd', day:'Tuesday',   slots:[10],    room:'315', subject:'CS' },
+  { section:'AIDS-A 2nd', day:'Wednesday', slots:[3,4],   room:'315', subject:'AM II' },
+  { section:'AIDS-A 2nd', day:'Wednesday', slots:[7,8],   room:'315', subject:'AP II' },
+  { section:'AIDS-A 2nd', day:'Wednesday', slots:[9,10],  room:'315', subject:'CS' },
+  { section:'AIDS-A 2nd', day:'Thursday',  slots:[1,2],   room:'315', subject:'AP II' },
+  { section:'AIDS-A 2nd', day:'Thursday',  slots:[3,4],   room:'210', subject:'AC' },
+  { section:'AIDS-A 2nd', day:'Thursday',  slots:[7,8],   room:'315', subject:'CS' },
+  { section:'AIDS-A 2nd', day:'Thursday',  slots:[9,10],  room:'315', subject:'AM II' },
+  { section:'AIDS-A 2nd', day:'Friday',    slots:[1,2],   room:'307', subject:'ES' },
+  { section:'AIDS-A 2nd', day:'Friday',    slots:[3,4],   room:'307', subject:'EM' },
+  { section:'AIDS-A 2nd', day:'Friday',    slots:[6,7],   room:'307', subject:'AC' },
+  { section:'AIDS-A 2nd', day:'Friday',    slots:[8,9],   room:'315', subject:'AM II' },
+  { section:'AIDS-A 2nd', day:'Saturday',  slots:[1,2],   room:'315', subject:'EM' },
+  { section:'AIDS-A 2nd', day:'Saturday',  slots:[3,4],   room:'315', subject:'ES' },
+  { section:'AIDS-A 2nd', day:'Saturday',  slots:[7,8],   room:'315', subject:'AM II' },
+
+  // =========== 2ND SEM AIDS-B ===========
+  { section:'AIDS-B 2nd', day:'Tuesday',   slots:[1,2],   room:'307', subject:'CS' },
+  { section:'AIDS-B 2nd', day:'Tuesday',   slots:[3,4],   room:'307', subject:'AM II' },
+  { section:'AIDS-B 2nd', day:'Tuesday',   slots:[7,8],   room:'312', subject:'AC' },
+  { section:'AIDS-B 2nd', day:'Wednesday', slots:[1,2],   room:'307', subject:'AP II' },
+  { section:'AIDS-B 2nd', day:'Wednesday', slots:[3,4],   room:'307', subject:'ES' },
+  { section:'AIDS-B 2nd', day:'Wednesday', slots:[7,8],   room:'309', subject:'AM II' },
+  { section:'AIDS-B 2nd', day:'Thursday',  slots:[1,2],   room:'307', subject:'CS' },
+  { section:'AIDS-B 2nd', day:'Thursday',  slots:[3,4],   room:'307', subject:'AM II' },
+  { section:'AIDS-B 2nd', day:'Thursday',  slots:[6,7],   room:'307', subject:'AC' },
+  { section:'AIDS-B 2nd', day:'Thursday',  slots:[7,8],   room:'307', subject:'EM' },
+  { section:'AIDS-B 2nd', day:'Thursday',  slots:[9,10],  room:'307', subject:'AP II' },
+  { section:'AIDS-B 2nd', day:'Friday',    slots:[1,2],   room:'315', subject:'CS' },
+  { section:'AIDS-B 2nd', day:'Friday',    slots:[3,4],   room:'315', subject:'AM II' },
+  { section:'AIDS-B 2nd', day:'Friday',    slots:[6,7],   room:'315', subject:'AC' },
+  { section:'AIDS-B 2nd', day:'Friday',    slots:[7,8],   room:'307', subject:'EM' },
+  { section:'AIDS-B 2nd', day:'Friday',    slots:[9,10],  room:'307', subject:'ES' },
+  { section:'AIDS-B 2nd', day:'Saturday',  slots:[1,2],   room:'307', subject:'AP II' },
+  { section:'AIDS-B 2nd', day:'Saturday',  slots:[3,4],   room:'307', subject:'AM II' },
+  { section:'AIDS-B 2nd', day:'Saturday',  slots:[6,7],   room:'307', subject:'EM' },
+  { section:'AIDS-B 2nd', day:'Saturday',  slots:[8,9],   room:'307', subject:'ES' },
+
+  // =========== 2ND SEM AIML-A ===========
+  { section:'AIML-A 2nd', day:'Tuesday',   slots:[1,2],   room:'207', subject:'AM II' },
+  { section:'AIML-A 2nd', day:'Tuesday',   slots:[3,4],   room:'207', subject:'CS' },
+  { section:'AIML-A 2nd', day:'Tuesday',   slots:[6,7],   room:'308', subject:'AM II' },
+  { section:'AIML-A 2nd', day:'Tuesday',   slots:[8,9],   room:'308', subject:'AP II' },
+  { section:'AIML-A 2nd', day:'Tuesday',   slots:[10],    room:'308', subject:'AC' },
+  { section:'AIML-A 2nd', day:'Wednesday', slots:[1,2],   room:'312', subject:'AM II' },
+  { section:'AIML-A 2nd', day:'Wednesday', slots:[3,4],   room:'312', subject:'AP II' },
+  { section:'AIML-A 2nd', day:'Wednesday', slots:[6,7],   room:'309', subject:'AC' },
+  { section:'AIML-A 2nd', day:'Wednesday', slots:[8,9],   room:'309', subject:'CS' },
+  { section:'AIML-A 2nd', day:'Thursday',  slots:[1,2],   room:'308', subject:'AM II' },
+  { section:'AIML-A 2nd', day:'Thursday',  slots:[3,4],   room:'308', subject:'AP II' },
+  { section:'AIML-A 2nd', day:'Thursday',  slots:[6,7],   room:'308', subject:'EM' },
+  { section:'AIML-A 2nd', day:'Thursday',  slots:[8,9],   room:'308', subject:'ES' },
+  { section:'AIML-A 2nd', day:'Friday',    slots:[1,2],   room:'308', subject:'EM' },
+  { section:'AIML-A 2nd', day:'Friday',    slots:[3,4],   room:'208', subject:'ES' },
+  { section:'AIML-A 2nd', day:'Friday',    slots:[6,7],   room:'310', subject:'AC' },
+  { section:'AIML-A 2nd', day:'Saturday',  slots:[1,2],   room:'310', subject:'AM II' },
+  { section:'AIML-A 2nd', day:'Saturday',  slots:[3,4],   room:'310', subject:'CS' },
+  { section:'AIML-A 2nd', day:'Saturday',  slots:[6,7],   room:'310', subject:'EM' },
+  { section:'AIML-A 2nd', day:'Saturday',  slots:[8,9],   room:'310', subject:'ES' },
+
+  // =========== 2ND SEM AIML-B ===========
+  { section:'AIML-B 2nd', day:'Tuesday',   slots:[1,2],   room:'308', subject:'AP II' },
+  { section:'AIML-B 2nd', day:'Tuesday',   slots:[3,4],   room:'211', subject:'AC' },
+  { section:'AIML-B 2nd', day:'Tuesday',   slots:[6,7],   room:'317', subject:'AM II' },
+  { section:'AIML-B 2nd', day:'Tuesday',   slots:[8,9],   room:'317', subject:'ES' },
+  { section:'AIML-B 2nd', day:'Tuesday',   slots:[10],    room:'317', subject:'CS' },
+  { section:'AIML-B 2nd', day:'Wednesday', slots:[1,2],   room:'308', subject:'EM' },
+  { section:'AIML-B 2nd', day:'Wednesday', slots:[3,4],   room:'308', subject:'AM II' },
+  { section:'AIML-B 2nd', day:'Wednesday', slots:[6,7],   room:'308', subject:'ES' },
+  { section:'AIML-B 2nd', day:'Wednesday', slots:[8,9],   room:'308', subject:'AC' },
+  { section:'AIML-B 2nd', day:'Thursday',  slots:[1,2],   room:'308', subject:'AP II' },
+  { section:'AIML-B 2nd', day:'Thursday',  slots:[3,4],   room:'207', subject:'AC' },
+  { section:'AIML-B 2nd', day:'Thursday',  slots:[6,7],   room:'207', subject:'CS' },
+  { section:'AIML-B 2nd', day:'Friday',    slots:[1,2],   room:'212', subject:'ES' },
+  { section:'AIML-B 2nd', day:'Friday',    slots:[3,4],   room:'212', subject:'EM' },
+  { section:'AIML-B 2nd', day:'Friday',    slots:[6,7],   room:'309', subject:'AM II' },
+  { section:'AIML-B 2nd', day:'Friday',    slots:[7,8],   room:'309', subject:'AM II' },
+  { section:'AIML-B 2nd', day:'Friday',    slots:[9,10],  room:'212', subject:'AP II' },
+  { section:'AIML-B 2nd', day:'Saturday',  slots:[1,2],   room:'308', subject:'CS' },
+  { section:'AIML-B 2nd', day:'Saturday',  slots:[3,4],   room:'308', subject:'EM' },
+  { section:'AIML-B 2nd', day:'Saturday',  slots:[6,7],   room:'308', subject:'AM II' },
+
+  // =========== 2ND SEM AIML-C ===========
+  { section:'AIML-C 2nd', day:'Tuesday',   slots:[1,2],   room:'309', subject:'CS' },
+  { section:'AIML-C 2nd', day:'Tuesday',   slots:[3,4],   room:'309', subject:'AM II' },
+  { section:'AIML-C 2nd', day:'Tuesday',   slots:[6,7],   room:'309', subject:'AC' },
+  { section:'AIML-C 2nd', day:'Tuesday',   slots:[7,8],   room:'308', subject:'EM' },
+  { section:'AIML-C 2nd', day:'Tuesday',   slots:[9,10],  room:'310', subject:'ES' },
+  { section:'AIML-C 2nd', day:'Wednesday', slots:[1,2],   room:'317', subject:'AP II' },
+  { section:'AIML-C 2nd', day:'Wednesday', slots:[3,4],   room:'317', subject:'AC' },
+  { section:'AIML-C 2nd', day:'Wednesday', slots:[6,7],   room:'308', subject:'ES' },
+  { section:'AIML-C 2nd', day:'Thursday',  slots:[1,2],   room:'309', subject:'AM II' },
+  { section:'AIML-C 2nd', day:'Thursday',  slots:[3,4],   room:'309', subject:'AP II' },
+  { section:'AIML-C 2nd', day:'Thursday',  slots:[6,7],   room:'309', subject:'CS' },
+  { section:'AIML-C 2nd', day:'Thursday',  slots:[7,8],   room:'316', subject:'AM II' },
+  { section:'AIML-C 2nd', day:'Friday',    slots:[1,2],   room:'316', subject:'AM II' },
+  { section:'AIML-C 2nd', day:'Friday',    slots:[3,4],   room:'309', subject:'AP II' },
+  { section:'AIML-C 2nd', day:'Friday',    slots:[6,7],   room:'308', subject:'ES' },
+  { section:'AIML-C 2nd', day:'Friday',    slots:[7,8],   room:'310', subject:'AC' },
+  { section:'AIML-C 2nd', day:'Friday',    slots:[8,9],   room:'507', subject:'CS' },
+  { section:'AIML-C 2nd', day:'Friday',    slots:[9,10],  room:'507', subject:'EM' },
+  { section:'AIML-C 2nd', day:'Saturday',  slots:[1,2],   room:'317', subject:'AM II' },
+  { section:'AIML-C 2nd', day:'Saturday',  slots:[3,4],   room:'317', subject:'EM' },
+
+  // =========== 2ND SEM CSE-A ===========
+  { section:'CSE-A 2nd', day:'Monday',    slots:[1,2],   room:'308', subject:'AM II' },
+  { section:'CSE-A 2nd', day:'Monday',    slots:[3,4],   room:'308', subject:'HVE' },
+  { section:'CSE-A 2nd', day:'Monday',    slots:[6,7],   room:'308', subject:'EM' },
+  { section:'CSE-A 2nd', day:'Tuesday',   slots:[1,2],   room:'308', subject:'PC' },
+  { section:'CSE-A 2nd', day:'Tuesday',   slots:[3,4],   room:'308', subject:'AM II' },
+  { section:'CSE-A 2nd', day:'Tuesday',   slots:[6,7],   room:'309', subject:'AP II' },
+  { section:'CSE-A 2nd', day:'Wednesday', slots:[1,2],   room:'309', subject:'HVE' },
+  { section:'CSE-A 2nd', day:'Wednesday', slots:[3,4],   room:'309', subject:'AP II' },
+  { section:'CSE-A 2nd', day:'Wednesday', slots:[6,7],   room:'307', subject:'EVS' },
+  { section:'CSE-A 2nd', day:'Wednesday', slots:[7,8],   room:'307', subject:'AM II' },
+  { section:'CSE-A 2nd', day:'Thursday',  slots:[1,2],   room:'309', subject:'AP II' },
+  { section:'CSE-A 2nd', day:'Thursday',  slots:[3,4],   room:'208', subject:'EVS' },
+  { section:'CSE-A 2nd', day:'Thursday',  slots:[6,7],   room:'214', subject:'AM II' },
+  { section:'CSE-A 2nd', day:'Thursday',  slots:[7,8],   room:'309', subject:'PC' },
+  { section:'CSE-A 2nd', day:'Thursday',  slots:[9,10],  room:'309', subject:'EM' },
+  { section:'CSE-A 2nd', day:'Friday',    slots:[1,2],   room:'309', subject:'PC' },
+  { section:'CSE-A 2nd', day:'Friday',    slots:[3,4],   room:'308', subject:'AM II' },
+  { section:'CSE-A 2nd', day:'Friday',    slots:[6,7],   room:'309', subject:'EVS' },
+  { section:'CSE-A 2nd', day:'Friday',    slots:[8,9],   room:'309', subject:'EM' },
+
+  // =========== 2ND SEM CSE-B ===========
+  { section:'CSE-B 2nd', day:'Monday',    slots:[1,2],   room:'308', subject:'AM II' },
+  { section:'CSE-B 2nd', day:'Monday',    slots:[3,4],   room:'308', subject:'PC' },
+  { section:'CSE-B 2nd', day:'Monday',    slots:[6,7],   room:'308', subject:'EVS' },
+  { section:'CSE-B 2nd', day:'Tuesday',   slots:[1,2],   room:'310', subject:'EM' },
+  { section:'CSE-B 2nd', day:'Tuesday',   slots:[3,4],   room:'211', subject:'PC' },
+  { section:'CSE-B 2nd', day:'Tuesday',   slots:[6,7],   room:'214', subject:'EVS' },
+  { section:'CSE-B 2nd', day:'Tuesday',   slots:[7,8],   room:'309', subject:'AP II' },
+  { section:'CSE-B 2nd', day:'Tuesday',   slots:[8,9],   room:'307', subject:'AM II' },
+  { section:'CSE-B 2nd', day:'Tuesday',   slots:[9,10],  room:'310', subject:'AM II' },
+  { section:'CSE-B 2nd', day:'Wednesday', slots:[1,2],   room:'307', subject:'AM II' },
+  { section:'CSE-B 2nd', day:'Wednesday', slots:[3,4],   room:'307', subject:'AP II' },
+  { section:'CSE-B 2nd', day:'Wednesday', slots:[6,7],   room:'315', subject:'EM' },
+  { section:'CSE-B 2nd', day:'Wednesday', slots:[7,8],   room:'315', subject:'HVE' },
+  { section:'CSE-B 2nd', day:'Thursday',  slots:[1,2],   room:'315', subject:'EVS' },
+  { section:'CSE-B 2nd', day:'Thursday',  slots:[3,4],   room:'308', subject:'AM II' },
+  { section:'CSE-B 2nd', day:'Thursday',  slots:[6,7],   room:'316', subject:'HVE' },
+  { section:'CSE-B 2nd', day:'Thursday',  slots:[7,8],   room:'317', subject:'EM' },
+  { section:'CSE-B 2nd', day:'Thursday',  slots:[9,10],  room:'315', subject:'PC' },
+  { section:'CSE-B 2nd', day:'Friday',    slots:[1,2],   room:'307', subject:'AP II' },
+
+  // =========== 2ND SEM CSE-C ===========
+  { section:'CSE-C 2nd', day:'Monday',    slots:[1,2],   room:'315', subject:'EVS' },
+  { section:'CSE-C 2nd', day:'Monday',    slots:[3,4],   room:'309', subject:'AM II' },
+  { section:'CSE-C 2nd', day:'Monday',    slots:[6,7],   room:'309', subject:'AM II' },
+  { section:'CSE-C 2nd', day:'Monday',    slots:[8,9],   room:'309', subject:'AP II' },
+  { section:'CSE-C 2nd', day:'Tuesday',   slots:[1,2],   room:'317', subject:'EVS' },
+  { section:'CSE-C 2nd', day:'Tuesday',   slots:[3,4],   room:'212', subject:'HVE' },
+  { section:'CSE-C 2nd', day:'Tuesday',   slots:[6,7],   room:'315', subject:'PC' },
+  { section:'CSE-C 2nd', day:'Tuesday',   slots:[8,9],   room:'310', subject:'EM' },
+  { section:'CSE-C 2nd', day:'Wednesday', slots:[1,2],   room:'214', subject:'AP II' },
+  { section:'CSE-C 2nd', day:'Wednesday', slots:[3,4],   room:'312', subject:'HVE' },
+  { section:'CSE-C 2nd', day:'Wednesday', slots:[6,7],   room:'312', subject:'AM II' },
+  { section:'CSE-C 2nd', day:'Wednesday', slots:[8,9],   room:'310', subject:'EVS' },
+  { section:'CSE-C 2nd', day:'Thursday',  slots:[1,2],   room:'210', subject:'PC' },
+  { section:'CSE-C 2nd', day:'Thursday',  slots:[3,4],   room:'210', subject:'AP II' },
+  { section:'CSE-C 2nd', day:'Thursday',  slots:[6,7],   room:'315', subject:'EM' },
+  { section:'CSE-C 2nd', day:'Friday',    slots:[1,2],   room:'207', subject:'EM' },
+  { section:'CSE-C 2nd', day:'Friday',    slots:[3,4],   room:'211', subject:'PC' },
+  { section:'CSE-C 2nd', day:'Friday',    slots:[6,7],   room:'315', subject:'AM II' },
+  { section:'CSE-C 2nd', day:'Friday',    slots:[8,9],   room:'317', subject:'AM II' },
+
+  // =========== 2ND SEM CSAM-A ===========
+  { section:'CSAM-A 2nd', day:'Monday',   slots:[1,2],   room:'317', subject:'EVS' },
+  { section:'CSAM-A 2nd', day:'Monday',   slots:[3,4],   room:'307', subject:'PC' },
+  { section:'CSAM-A 2nd', day:'Monday',   slots:[6,7],   room:'307', subject:'AM II' },
+  { section:'CSAM-A 2nd', day:'Monday',   slots:[7,8],   room:'307', subject:'AP II' },
+  { section:'CSAM-A 2nd', day:'Monday',   slots:[9,10],  room:'307', subject:'EM' },
+  { section:'CSAM-A 2nd', day:'Tuesday',  slots:[1,2],   room:'310', subject:'EVS' },
+  { section:'CSAM-A 2nd', day:'Tuesday',  slots:[3,4],   room:'310', subject:'AP II' },
+  { section:'CSAM-A 2nd', day:'Tuesday',  slots:[6,7],   room:'505', subject:'AM II' },
+  { section:'CSAM-A 2nd', day:'Tuesday',  slots:[7,8],   room:'315', subject:'EM' },
+  { section:'CSAM-A 2nd', day:'Tuesday',  slots:[8,9],   room:'307', subject:'PC' },
+  { section:'CSAM-A 2nd', day:'Tuesday',  slots:[9,10],  room:'308', subject:'HVE' },
+  { section:'CSAM-A 2nd', day:'Wednesday',slots:[1,2],   room:'310', subject:'AP II' },
+  { section:'CSAM-A 2nd', day:'Wednesday',slots:[3,4],   room:'307', subject:'AM II' },
+  { section:'CSAM-A 2nd', day:'Thursday', slots:[1,2],   room:'312', subject:'HVE' },
+  { section:'CSAM-A 2nd', day:'Thursday', slots:[3,4],   room:'307', subject:'EVS' },
+  { section:'CSAM-A 2nd', day:'Thursday', slots:[6,7],   room:'307', subject:'AM II' },
+  { section:'CSAM-A 2nd', day:'Friday',   slots:[1,2],   room:'308', subject:'PC' },
+  { section:'CSAM-A 2nd', day:'Friday',   slots:[3,4],   room:'309', subject:'EM' },
+  { section:'CSAM-A 2nd', day:'Friday',   slots:[6,7],   room:'317', subject:'AM II' },
+
+  // =========== 2ND SEM CSAM-B ===========
+  { section:'CSAM-B 2nd', day:'Monday',   slots:[1,2],   room:'310', subject:'HVE' },
+  { section:'CSAM-B 2nd', day:'Monday',   slots:[3,4],   room:'310', subject:'PC' },
+  { section:'CSAM-B 2nd', day:'Monday',   slots:[6,7],   room:'310', subject:'EM' },
+  { section:'CSAM-B 2nd', day:'Tuesday',  slots:[1,2],   room:'210', subject:'PC' },
+  { section:'CSAM-B 2nd', day:'Tuesday',  slots:[3,4],   room:'310', subject:'EVS' },
+  { section:'CSAM-B 2nd', day:'Tuesday',  slots:[6,7],   room:'310', subject:'HVE' },
+  { section:'CSAM-B 2nd', day:'Tuesday',  slots:[8,9],   room:'309', subject:'EM' },
+  { section:'CSAM-B 2nd', day:'Wednesday',slots:[1,2],   room:'310', subject:'AP II' },
+  { section:'CSAM-B 2nd', day:'Wednesday',slots:[3,4],   room:'310', subject:'EVS' },
+  { section:'CSAM-B 2nd', day:'Wednesday',slots:[6,7],   room:'317', subject:'AM II' },
+  { section:'CSAM-B 2nd', day:'Thursday', slots:[1,2],   room:'310', subject:'AM II' },
+  { section:'CSAM-B 2nd', day:'Thursday', slots:[3,4],   room:'312', subject:'AP II' },
+  { section:'CSAM-B 2nd', day:'Thursday', slots:[6,7],   room:'310', subject:'EM' },
+  { section:'CSAM-B 2nd', day:'Friday',   slots:[1,2],   room:'312', subject:'AM II' },
+  { section:'CSAM-B 2nd', day:'Friday',   slots:[3,4],   room:'206', subject:'AP II' },
+  { section:'CSAM-B 2nd', day:'Friday',   slots:[6,7],   room:'308', subject:'EVS' },
+  { section:'CSAM-B 2nd', day:'Friday',   slots:[8,9],   room:'307', subject:'PC' },
+
+  // =========== 2ND SEM CSE-CS ===========
+  { section:'CSE-CS 2nd', day:'Monday',   slots:[1,2],   room:'312', subject:'HVE' },
+  { section:'CSE-CS 2nd', day:'Monday',   slots:[3,4],   room:'312', subject:'AP II' },
+  { section:'CSE-CS 2nd', day:'Monday',   slots:[6,7],   room:'312', subject:'AM II' },
+  { section:'CSE-CS 2nd', day:'Tuesday',  slots:[1,2],   room:'315', subject:'EM' },
+  { section:'CSE-CS 2nd', day:'Tuesday',  slots:[3,4],   room:'315', subject:'PC' },
+  { section:'CSE-CS 2nd', day:'Tuesday',  slots:[6,7],   room:'312', subject:'AP II' },
+  { section:'CSE-CS 2nd', day:'Wednesday',slots:[1,2],   room:'212', subject:'EVS' },
+  { section:'CSE-CS 2nd', day:'Wednesday',slots:[3,4],   room:'310', subject:'PC' },
+  { section:'CSE-CS 2nd', day:'Wednesday',slots:[6,7],   room:'310', subject:'HVE' },
+  { section:'CSE-CS 2nd', day:'Wednesday',slots:[7,8],   room:'312', subject:'AM II' },
+  { section:'CSE-CS 2nd', day:'Thursday', slots:[1,2],   room:'310', subject:'EVS' },
+  { section:'CSE-CS 2nd', day:'Thursday', slots:[3,4],   room:'309', subject:'AM II' },
+  { section:'CSE-CS 2nd', day:'Thursday', slots:[6,7],   room:'308', subject:'EM' },
+  { section:'CSE-CS 2nd', day:'Friday',   slots:[1,2],   room:'310', subject:'EVS' },
+  { section:'CSE-CS 2nd', day:'Friday',   slots:[3,4],   room:'310', subject:'AM II' },
+  { section:'CSE-CS 2nd', day:'Friday',   slots:[6,7],   room:'310', subject:'AP II' },
+  { section:'CSE-CS 2nd', day:'Friday',   slots:[7,8],   room:'310', subject:'PC' },
+  { section:'CSE-CS 2nd', day:'Friday',   slots:[8,9],   room:'310', subject:'AM II' },
+  { section:'CSE-CS 2nd', day:'Friday',   slots:[9,10],  room:'309', subject:'EM' },
+
+  // =========== 2ND SEM IIOT ===========
+  { section:'IIOT 2nd', day:'Tuesday',   slots:[1,2],   room:'312', subject:'HVE' },
+  { section:'IIOT 2nd', day:'Tuesday',   slots:[3,4],   room:'312', subject:'AP II' },
+  { section:'IIOT 2nd', day:'Tuesday',   slots:[7,8],   room:'312', subject:'AP II' },
+  { section:'IIOT 2nd', day:'Wednesday', slots:[1,2],   room:'312', subject:'AM II' },
+  { section:'IIOT 2nd', day:'Thursday',  slots:[1,2],   room:'312', subject:'AM II' },
+  { section:'IIOT 2nd', day:'Thursday',  slots:[3,4],   room:'312', subject:'EVS' },
+  { section:'IIOT 2nd', day:'Thursday',  slots:[6,7],   room:'312', subject:'EM' },
+  { section:'IIOT 2nd', day:'Thursday',  slots:[8,9],   room:'312', subject:'PC' },
+  { section:'IIOT 2nd', day:'Friday',    slots:[1,2],   room:'312', subject:'AP II' },
+  { section:'IIOT 2nd', day:'Friday',    slots:[3,4],   room:'312', subject:'AM II' },
+  { section:'IIOT 2nd', day:'Friday',    slots:[6,7],   room:'312', subject:'EVS' },
+  { section:'IIOT 2nd', day:'Friday',    slots:[7,8],   room:'312', subject:'EM' },
+  { section:'IIOT 2nd', day:'Friday',    slots:[8,9],   room:'312', subject:'PC' },
+  { section:'IIOT 2nd', day:'Friday',    slots:[9,10],  room:'312', subject:'HVE' },
+  { section:'IIOT 2nd', day:'Saturday',  slots:[1,2],   room:'312', subject:'PC' },
+  { section:'IIOT 2nd', day:'Saturday',  slots:[3,4],   room:'312', subject:'EVS' },
+  { section:'IIOT 2nd', day:'Saturday',  slots:[6,7],   room:'312', subject:'EM' },
+
+  // =========== 2ND SEM VLSI-A ===========
+  { section:'VLSI-A 2nd', day:'Monday',   slots:[1,2],   room:'315', subject:'AM II' },
+  { section:'VLSI-A 2nd', day:'Tuesday',  slots:[1,2],   room:'317', subject:'AM II' },
+  { section:'VLSI-A 2nd', day:'Tuesday',  slots:[3,4],   room:'317', subject:'CS' },
+  { section:'VLSI-A 2nd', day:'Tuesday',  slots:[6,7],   room:'317', subject:'ES' },
+  { section:'VLSI-A 2nd', day:'Tuesday',  slots:[8,9],   room:'317', subject:'EM' },
+  { section:'VLSI-A 2nd', day:'Wednesday',slots:[1,2],   room:'317', subject:'AM II' },
+  { section:'VLSI-A 2nd', day:'Wednesday',slots:[3,4],   room:'315', subject:'AP II' },
+  { section:'VLSI-A 2nd', day:'Wednesday',slots:[6,7],   room:'315', subject:'AC' },
+  { section:'VLSI-A 2nd', day:'Thursday', slots:[1,2],   room:'317', subject:'CS' },
+  { section:'VLSI-A 2nd', day:'Thursday', slots:[3,4],   room:'317', subject:'AP II' },
+  { section:'VLSI-A 2nd', day:'Thursday', slots:[6,7],   room:'317', subject:'ES' },
+  { section:'VLSI-A 2nd', day:'Thursday', slots:[7,8],   room:'315', subject:'AM II' },
+  { section:'VLSI-A 2nd', day:'Thursday', slots:[9,10],  room:'317', subject:'AC' },
+  { section:'VLSI-A 2nd', day:'Friday',   slots:[1,2],   room:'317', subject:'EM' },
+  { section:'VLSI-A 2nd', day:'Friday',   slots:[3,4],   room:'317', subject:'AM II' },
+  { section:'VLSI-A 2nd', day:'Friday',   slots:[6,7],   room:'317', subject:'CS' },
+  { section:'VLSI-A 2nd', day:'Friday',   slots:[7,8],   room:'315', subject:'AP II' },
+  { section:'VLSI-A 2nd', day:'Friday',   slots:[8,9],   room:'315', subject:'AC' },
+  { section:'VLSI-A 2nd', day:'Friday',   slots:[9,10],  room:'317', subject:'ES' },
+  { section:'VLSI-A 2nd', day:'Friday',   slots:[10],    room:'317', subject:'EM' },
+
+  // =========== 2ND SEM VLSI-B ===========
+  { section:'VLSI-B 2nd', day:'Monday',   slots:[1,2],   room:'315', subject:'AM II' },
+  { section:'VLSI-B 2nd', day:'Monday',   slots:[3,4],   room:'309', subject:'ES' },
+  { section:'VLSI-B 2nd', day:'Monday',   slots:[6,7],   room:'317', subject:'EM' },
+  { section:'VLSI-B 2nd', day:'Monday',   slots:[7,8],   room:'317', subject:'AC' },
+  { section:'VLSI-B 2nd', day:'Monday',   slots:[9,10],  room:'317', subject:'CS' },
+  { section:'VLSI-B 2nd', day:'Tuesday',  slots:[1,2],   room:'309', subject:'CS' },
+  { section:'VLSI-B 2nd', day:'Tuesday',  slots:[3,4],   room:'308', subject:'ES' },
+  { section:'VLSI-B 2nd', day:'Wednesday',slots:[1,2],   room:'309', subject:'EM' },
+  { section:'VLSI-B 2nd', day:'Wednesday',slots:[3,4],   room:'309', subject:'AM II' },
+  { section:'VLSI-B 2nd', day:'Wednesday',slots:[6,7],   room:'312', subject:'AP II' },
+  { section:'VLSI-B 2nd', day:'Thursday', slots:[1,2],   room:'310', subject:'AM II' },
+  { section:'VLSI-B 2nd', day:'Thursday', slots:[3,4],   room:'310', subject:'AM II' },
+  { section:'VLSI-B 2nd', day:'Thursday', slots:[6,7],   room:'316', subject:'AP II' },
+  { section:'VLSI-B 2nd', day:'Thursday', slots:[7,8],   room:'317', subject:'AC' },
+  { section:'VLSI-B 2nd', day:'Thursday', slots:[9,10],  room:'310', subject:'EM' },
+  { section:'VLSI-B 2nd', day:'Friday',   slots:[1,2],   room:'308', subject:'AP II' },
+  { section:'VLSI-B 2nd', day:'Friday',   slots:[3,4],   room:'317', subject:'AC' },
+  { section:'VLSI-B 2nd', day:'Friday',   slots:[6,7],   room:'312', subject:'ES' },
+  { section:'VLSI-B 2nd', day:'Friday',   slots:[7,8],   room:'308', subject:'CS' },
+  { section:'VLSI-B 2nd', day:'Friday',   slots:[8,9],   room:'308', subject:'AM II' },
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let state = {
+  semester: null,
+  section: null,
+  timeMode: 'now',
+  currentStep: 1
+};
+
+const SECTIONS_4TH = [
+  { id:'AIML-A 4th', label:'AIML-A', sub:'4th Sem', icon:'🤖' },
+  { id:'AIML-B 4th', label:'AIML-B', sub:'4th Sem', icon:'🤖' },
+  { id:'AIML-C 4th', label:'AIML-C', sub:'4th Sem', icon:'🤖' },
+];
+const SECTIONS_2ND = [
+  { id:'AIDS-A 2nd',  label:'AIDS-A',  sub:'2nd Sem', icon:'📊' },
+  { id:'AIDS-B 2nd',  label:'AIDS-B',  sub:'2nd Sem', icon:'📊' },
+  { id:'AIML-A 2nd',  label:'AIML-A',  sub:'2nd Sem', icon:'🤖' },
+  { id:'AIML-B 2nd',  label:'AIML-B',  sub:'2nd Sem', icon:'🤖' },
+  { id:'AIML-C 2nd',  label:'AIML-C',  sub:'2nd Sem', icon:'🤖' },
+  { id:'CSE-A 2nd',   label:'CSE-A',   sub:'2nd Sem', icon:'💻' },
+  { id:'CSE-B 2nd',   label:'CSE-B',   sub:'2nd Sem', icon:'💻' },
+  { id:'CSE-C 2nd',   label:'CSE-C',   sub:'2nd Sem', icon:'💻' },
+  { id:'CSAM-A 2nd',  label:'CSAM-A',  sub:'2nd Sem', icon:'🔢' },
+  { id:'CSAM-B 2nd',  label:'CSAM-B',  sub:'2nd Sem', icon:'🔢' },
+  { id:'CSE-CS 2nd',  label:'CSE-CS',  sub:'2nd Sem', icon:'💻' },
+  { id:'IIOT 2nd',    label:'IIOT',    sub:'2nd Sem', icon:'🔌' },
+  { id:'VLSI-A 2nd',  label:'VLSI-A',  sub:'2nd Sem', icon:'⚡' },
+  { id:'VLSI-B 2nd',  label:'VLSI-B',  sub:'2nd Sem', icon:'⚡' },
+];
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showStep(n) {
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+  document.getElementById('step' + n).classList.add('active');
+  state.currentStep = n;
+  updateProgress(n);
+}
+
+function updateProgress(n) {
+  for(let i=1; i<=4; i++) {
+    const dot = document.getElementById('dot'+i);
+    dot.classList.remove('active','done');
+    if(i < n) dot.classList.add('done');
+    else if(i === n) dot.classList.add('active');
+  }
+}
+
+function goBack(step) { showStep(step); }
+
+// ============================================================
+// STEP 1 - Semester
+// ============================================================
+function selectSemester(sem) {
+  state.semester = sem;
+  const sections = sem === '4th' ? SECTIONS_4TH : SECTIONS_2ND;
+  const grid = document.getElementById('sectionGrid');
+  grid.innerHTML = sections.map(s => `
+    <div class="choice-card" onclick="selectSection('${s.id}')">
+      <div class="card-icon">${s.icon}</div>
+      <div class="card-title">${s.label}</div>
+      <div class="card-sub">${s.sub}</div>
+    </div>
+  `).join('');
+  showStep(2);
+}
+
+// ============================================================
+// STEP 2 - Section
+// ============================================================
+function selectSection(sectionId) {
+  state.section = sectionId;
+  showStep(3);
+}
+
+// ============================================================
+// STEP 3 - Time
+// ============================================================
+function setTimeMode(mode) {
+  state.timeMode = mode;
+  document.getElementById('nowBtn').classList.toggle('active', mode === 'now');
+  document.getElementById('customBtn').classList.toggle('active', mode === 'custom');
+  document.getElementById('customTime').classList.toggle('visible', mode === 'custom');
+}
+
+// ============================================================
+// STEP 4 - Find Rooms
+// ============================================================
+function timeToMins(t) {
+  const [h,m] = t.split(':').map(Number);
+  return h*60+m;
+}
+
+function getCurrentSlot(mins) {
+  for(let i=0; i<SLOTS.length; i++) {
+    const s = SLOTS[i];
+    const start = timeToMins(s.start);
+    const end = timeToMins(s.end);
+    if(mins >= start && mins < end) return i;
+  }
+  return -1;
+}
+
+function getDayName(d) {
+  return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d];
+}
+
+function findRooms() {
+  let day, timeStr;
+  const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+  if(state.timeMode === 'now') {
+    const now = new Date();
+    day = getDayName(now.getDay());
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    timeStr = h+':'+m;
+  } else {
+    day = document.getElementById('daySelect').value;
+    timeStr = document.getElementById('timeInput').value;
+  }
+
+  if(!DAYS.includes(day)) {
+    showNoClass(day, timeStr);
+    showStep(4);
+    return;
+  }
+
+  const timeMins = timeToMins(timeStr);
+  if(timeMins < timeToMins('09:00') || timeMins >= timeToMins('17:20')) {
+    showNoClass(day, timeStr, 'outside');
+    showStep(4);
+    return;
+  }
+
+  const currentSlotIdx = getCurrentSlot(timeMins);
+
+  // Collect ALL rooms used across all sections for this day
+  // We want to know which rooms are OCCUPIED and by whom
+  const allEntries = timetable.filter(e => e.day === day);
+
+  // Build room occupancy map
+  const roomMap = {}; // roomNum -> [{section, subject, slots}]
+  allEntries.forEach(e => {
+    if(!roomMap[e.room]) roomMap[e.room] = [];
+    roomMap[e.room].push(e);
+  });
+
+  // Get all rooms ever mentioned (across both semesters)
+  const allRooms = new Set(timetable.map(e => e.room));
+  // Also include common rooms by floor
+  const commonRoomsByFloor = {
+    '2': ['201','202','203','204','205','206','207','208','209','210','211','212','213','214','215','216'],
+    '3': ['301','302','303','304','305','306','307','308','309','310','311','312','313','314','315','316','317'],
+    '4': ['408'],
+    '5': ['505','507','510'],
+  };
+
+  // Determine occupied rooms right now
+  const nowOccupied = {}; // room -> {subject, section, endSlot}
+  const soonOccupied = {}; // room -> {subject, section, startSlot} (next slot)
+
+  allEntries.forEach(e => {
+    e.slots.forEach(slotNum => {
+      const slotIdx = slotNum - 1;
+      if(slotIdx === currentSlotIdx) {
+        if(!nowOccupied[e.room]) {
+          nowOccupied[e.room] = { subject: e.subject, section: e.section, slotNum };
+        }
+      }
+      // Check if it starts in the next slot
+      if(currentSlotIdx >= 0 && slotIdx === currentSlotIdx + 1) {
+        if(!soonOccupied[e.room]) {
+          soonOccupied[e.room] = { subject: e.subject, section: e.section, slotNum };
+        }
+      }
+    });
+  });
+
+  // Find free time for each room
+  function getFreeInfo(room) {
+    const entries = roomMap[room] || [];
+    const bookedSlots = new Set();
+    entries.forEach(e => e.slots.forEach(s => bookedSlots.add(s)));
+
+    if(currentSlotIdx < 0) return { freeUntil: 'All day', nextClass: 'None' };
+
+    // Find how long it stays free from current slot
+    let freeUntilSlot = null;
+    for(let i = currentSlotIdx+1; i < SLOTS.length; i++) {
+      if(bookedSlots.has(i+1)) {
+        freeUntilSlot = i+1;
+        break;
+      }
+    }
+
+    // Find next class
+    let nextClass = null;
+    for(let i = currentSlotIdx+1; i < SLOTS.length; i++) {
+      if(bookedSlots.has(i+1)) {
+        const entry = entries.find(e => e.slots.includes(i+1));
+        nextClass = entry ? `${entry.subject} (${SLOTS[i].label})` : SLOTS[i].label;
+        break;
+      }
+    }
+
+    const freeUntil = freeUntilSlot ? SLOTS[freeUntilSlot-1].start : '17:20';
+    const freeMins = timeToMins(freeUntil) - timeMins;
+    const freeHrs = Math.floor(freeMins/60);
+    const freeMin = freeMins % 60;
+    const freeDuration = freeHrs > 0
+      ? `${freeHrs}h ${freeMin > 0 ? freeMin+'m' : ''}`
+      : `${freeMin}m`;
+
+    return {
+      freeUntil: `until ${freeUntil}`,
+      freeDuration,
+      nextClass: nextClass || 'No more classes today'
+    };
+  }
+
+  // Build results for all known rooms
+  const results = [];
+  allRooms.forEach(room => {
+    const occupied = nowOccupied[room];
+    const soon = soonOccupied[room] && !occupied;
+
+    if(!occupied) {
+      const info = getFreeInfo(room);
+      results.push({
+        room,
+        status: soon ? 'soon' : 'free',
+        freeInfo: info,
+        nextClass: info.nextClass,
+        freeDuration: info.freeDuration,
+        soonInfo: soon ? soonOccupied[room] : null
+      });
+    } else {
+      results.push({
+        room,
+        status: 'occupied',
+        occupiedBy: occupied
+      });
+    }
+  });
+
+  // Sort: free first, then soon, then occupied; by room number
+  results.sort((a,b) => {
+    const order = { free: 0, soon: 1, occupied: 2 };
+    if(order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
+    return a.room.localeCompare(b.room);
+  });
+
+  // Render
+  document.getElementById('resultsMeta').innerHTML =
+    `<span>${day}</span> at <span>${timeStr}</span> — Section: <span>${state.section}</span>`;
+
+  const freeCount = results.filter(r => r.status === 'free').length;
+  const soonCount = results.filter(r => r.status === 'soon').length;
+  const occCount = results.filter(r => r.status === 'occupied').length;
+
+  document.getElementById('summaryBar').innerHTML = `
+    <div class="stat-pill"><div class="stat-dot dot-green"></div>${freeCount} Free</div>
+    <div class="stat-pill"><div class="stat-dot dot-yellow"></div>${soonCount} Free (class soon)</div>
+    <div class="stat-pill"><div class="stat-dot dot-red"></div>${occCount} Occupied</div>
+  `;
+
+  // Filter buttons by floor
+  const floors = [...new Set(results.map(r => r.room[0]))].sort();
+  document.getElementById('sectionFilter').innerHTML =
+    `<button class="filter-btn active" onclick="filterFloor(this,'all')">All Floors</button>` +
+    floors.map(f => `<button class="filter-btn" onclick="filterFloor(this,'${f}')">Floor ${f}</button>`).join('');
+
+  renderRooms(results, 'all');
+  window._roomResults = results;
+
+  showStep(4);
+}
+
+function filterFloor(btn, floor) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderRooms(window._roomResults, floor);
+}
+
+function renderRooms(results, floor) {
+  const filtered = floor === 'all' ? results : results.filter(r => r.room[0] === floor);
+  const grid = document.getElementById('roomGrid');
+
+  if(!filtered.length) {
+    grid.innerHTML = `<div class="no-results" style="grid-column:1/-1"><div class="big">🔍</div>No rooms found for this floor.</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(r => {
+    if(r.status === 'free') {
+      return `
+        <div class="room-card free">
+          <div class="room-top">
+            <div class="room-number">Room ${r.room}</div>
+            <div class="status-badge badge-free">✓ FREE</div>
+          </div>
+          <div class="room-info">
+            <div>🕐 Free <strong>${r.freeInfo.freeUntil}</strong></div>
+            <div>⏱ Available for <strong>${r.freeDuration || 'rest of day'}</strong></div>
+            <div>📚 Next: <strong>${r.nextClass}</strong></div>
+          </div>
+        </div>`;
+    } else if(r.status === 'soon') {
+      return `
+        <div class="room-card soon">
+          <div class="room-top">
+            <div class="room-number">Room ${r.room}</div>
+            <div class="status-badge badge-soon">⚠ CLASS SOON</div>
+          </div>
+          <div class="room-info">
+            <div>🕐 Free <strong>${r.freeInfo.freeUntil}</strong></div>
+            <div>⏱ ~<strong>${r.freeDuration}</strong> left</div>
+            <div>📚 Next: <strong>${r.nextClass}</strong></div>
+          </div>
+        </div>`;
+    } else {
+      return `
+        <div class="room-card occupied">
+          <div class="room-top">
+            <div class="room-number">Room ${r.room}</div>
+            <div class="status-badge badge-occupied">✗ OCCUPIED</div>
+          </div>
+          <div class="room-info">
+            <div>📚 <strong>${r.occupiedBy.subject}</strong></div>
+            <div>👥 <strong>${r.occupiedBy.section}</strong></div>
+          </div>
+        </div>`;
+    }
+  }).join('');
+}
+
+function showNoClass(day, time, reason) {
+  document.getElementById('resultsMeta').innerHTML =
+    reason === 'outside'
+      ? `No classes scheduled outside 9:00–17:20`
+      : `No classes on <span>${day}</span>`;
+  document.getElementById('summaryBar').innerHTML = '';
+  document.getElementById('sectionFilter').innerHTML = '';
+  document.getElementById('roomGrid').innerHTML = `
+    <div class="no-results" style="grid-column:1/-1">
+      <div class="big">🎉</div>
+      ${reason === 'outside' ? 'Outside class hours — all rooms are free!' : 'No classes scheduled today!'}
+    </div>`;
+}
+</script>
+</body>
+</html>
